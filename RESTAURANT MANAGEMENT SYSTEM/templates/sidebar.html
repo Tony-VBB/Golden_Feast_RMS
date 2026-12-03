@@ -1,0 +1,46 @@
+<aside class="sidebar">
+    <div class="sidebar-header">
+        <div class="logo">
+            <i class="fas fa-utensils"></i>
+            <span>Golden Feast</span>
+        </div>
+        <p class="subtitle">Restaurant Management</p>
+    </div>
+    
+    <nav class="sidebar-nav">
+        <p class="nav-section">Management</p>
+        <ul>
+            <li><a href="{{ url_for('dashboard') }}" class="nav-link {{ 'active' if request.endpoint == 'dashboard' }}">
+                <i class="fas fa-home"></i> Dashboard
+            </a></li>
+            <li><a href="{{ url_for('menu') }}" class="nav-link {{ 'active' if request.endpoint == 'menu' }}">
+                <i class="fas fa-utensils"></i> Menu
+            </a></li>
+            <li><a href="{{ url_for('orders') }}" class="nav-link {{ 'active' if request.endpoint == 'orders' }}">
+                <i class="fas fa-shopping-cart"></i> Orders
+            </a></li>
+            <li><a href="{{ url_for('inventory') }}" class="nav-link {{ 'active' if request.endpoint == 'inventory' }}">
+                <i class="fas fa-boxes"></i> Inventory
+            </a></li>
+            <li><a href="{{ url_for('staff') }}" class="nav-link {{ 'active' if request.endpoint == 'staff' }}">
+                <i class="fas fa-users"></i> Staff
+            </a></li>
+            <li><a href="{{ url_for('analytics') }}" class="nav-link {{ 'active' if request.endpoint == 'analytics' }}">
+                <i class="fas fa-chart-bar"></i> Analytics
+            </a></li>
+        </ul>
+    </nav>
+
+    <div class="sidebar-footer">
+        <div class="user-info">
+            <i class="fas fa-user-circle"></i>
+            <div>
+                <p class="user-name">{{ current_user.email }}</p>
+                <p class="user-role">{{ current_user.role.title() }}</p>
+            </div>
+        </div>
+        <a href="{{ url_for('logout') }}" class="btn-logout">
+            <i class="fas fa-sign-out-alt"></i> Sign Out
+        </a>
+    </div>
+</aside>

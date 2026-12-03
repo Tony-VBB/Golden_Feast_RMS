@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="app-container">
+    {% include 'sidebar.html' %}
+    
+    <main class="main-content">
+        <div class="page-header">
+            <h1>Dashboard</h1>
+            <p>Welcome back! Here's what's happening at your restaurant today.</p>
+        </div>
+
+        <div class="stats-grid" id="statsGrid">
+            <!-- Stats will be loaded dynamically -->
+        </div>
+
+        <div class="recent-orders">
+            <h2><i class="fas fa-shopping-cart"></i> Recent Orders</h2>
+            <div class="orders-list" id="recentOrdersList">
+                <!-- Recent orders will be loaded dynamically -->
+            </div>
+        </div>
+    </main>
+</div>
+
+<script>
+$(document).ready(function() {
+    loadDashboardStats();
+    loadRecentOrders();
+    
+    // Refresh data every 30 seconds
+    setInterval(function() {
+        loadDashboardStats();
+        loadRecentOrders();
+    }, 30000);
+});
+
+function loadDashboardStats() {
+    $.get('/api/dashboard-stats', function(data) {
+        const statsHtml = `
+            <div class="stat-card">
+                <div class="stat-icon green">
+                    <i class="fas fa-dollar-sign"></i>
+                </div>
+                <div class="stat-content">
+                    <h3>Today's Sales</h3>
+                    <p class="stat-value">₹${data.today_sales.toFixed(2)}</p>
+                    <p class="stat-change ${data.sales_change >= 0 ? 'positive' : 'negative'}">
+                        ${data.sales_change >= 0 ? '+' : ''}${data.sales_change.toFixed(1)}% from yesterday
+                    </p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon red">
+                    <i class="fas fa-shopping-cart"></i>
+                </div>
+                <div class="stat-content">
+                    <h3>Orders</h3>
+                    <p class="stat-value">${data.orders_count}</p>
+                    <p class="stat-change ${data.orders_change >= 0 ? 'positive' : 'negative'}">
+                        ${data.orders_change >= 0 ? '+' : ''}${data.orders_change.toFixed(1)}% from yesterday
+                    </p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon blue">
+                    <i class="fas fa-users"></i>
+                </div>
+                <div class="stat-content">
+                    <h3>Customers</h3>
+                    <p class="stat-value">${data.customers_count}</p>
+                    <p class="stat-change ${data.customers_change >= 0 ? 'positive' : 'negative'}">
+                        ${data.customers_change >= 0 ? '+' : ''}${data.customers_change.toFixed(1)}% from yesterday
+                    </p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon orange">
+                    <i class="fas fa-chart-line"></i>
+                </div>
+                <div class="stat-content">
+                    <h3>Avg Order Value</h3>
+                    <p class="stat-value">₹${data.avg_order_value.toFixed(2)}</p>
+                    <p class="stat-change ${data.avg_change >= 0 ? 'positive' : 'negative'}">
+                        ${data.avg_change >= 0 ? '+' : ''}${data.avg_change.toFixed(1)}% from yesterday
+                    </p>
+                </div>
+            </div>
+        `;
+        $('#statsGrid').html(statsHtml);
+    });
+}
+
+function loadRecentOrders() {
+    $.get('/api/recent-orders', function(data) {
+        let ordersHtml = '';
+        data.forEach(function(order) {
+            const statusClass = order.status === 'completed' ? 'completed' : 
+                               order.status === 'preparing' ? 'preparing' : 'pending';
+            const iconClass = order.status === 'completed' ? 'fa-check-circle' : 
+                             order.status === 'preparing' ? 'fa-clock' : 'fa-hourglass-half';
+            
+            ordersHtml += `
+                <div class="order-item">
+                    <div class="order-status ${statusClass}">
+                        <i class="fas ${iconClass}"></i>
+                    </div>
+                    <div class="order-info">
+                        <div class="order-header">
+                            <span class="order-id">${order.id}</span>
+                            <span class="status-badge ${statusClass}">${order.status}</span>
+                        </div>
+                        <p class="customer-name">${order.customer_name}</p>
+                        <p class="order-items">${order.items}</p>
+                    </div>
+                    <div class="order-meta">
+                        <p class="order-amount">₹${order.amount.toFixed(2)}</p>
+                        <p class="order-time">${order.time}</p>
+                    </div>
+                </div>
+            `;
+        });
+        $('#recentOrdersList').html(ordersHtml);
+    });
+}
+</script>
+{% endblock %}

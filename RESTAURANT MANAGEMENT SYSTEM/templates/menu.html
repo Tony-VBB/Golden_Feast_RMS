@@ -1,0 +1,229 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="app-container">
+    {% include 'sidebar.html' %}
+    
+    <main class="main-content">
+        <div class="page-header">
+            <div>
+                <h1>Menu Management</h1>
+                <p>Manage your restaurant's menu items and categories</p>
+            </div>
+            <button class="btn btn-primary" id="addItemBtn">
+                <i class="fas fa-plus"></i> Add Item
+            </button>
+        </div>
+
+        <div class="menu-controls">
+            <div class="search-box">
+                <i class="fas fa-search"></i>
+                <input type="text" placeholder="Search menu items..." id="menuSearch">
+            </div>
+            <div class="category-tabs">
+                <button class="tab-btn active" data-category="all">All Items</button>
+                <button class="tab-btn" data-category="appetizers">Appetizers</button>
+                <button class="tab-btn" data-category="main">Main Courses</button>
+                <button class="tab-btn" data-category="beverages">Beverages</button>
+                <button class="tab-btn" data-category="desserts">Desserts</button>
+            </div>
+        </div>
+
+        <div class="menu-grid" id="menuGrid">
+            <!-- Menu items will be populated by JavaScript -->
+        </div>
+    </main>
+</div>
+
+<!-- Add Item Modal -->
+<div id="addItemModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2>Add New Menu Item</h2>
+            <button class="modal-close" id="closeAddItemModal">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <form id="addItemForm">
+            <div class="form-group">
+                <label for="itemName">Item Name</label>
+                <input type="text" id="itemName" placeholder="Enter item name" required>
+            </div>
+            <div class="form-group">
+                <label for="itemDescription">Description</label>
+                <textarea id="itemDescription" placeholder="Describe the item" rows="3"></textarea>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="itemPrice">Price (₹)</label>
+                    <input type="number" id="itemPrice" placeholder="0.00" step="0.01" required>
+                </div>
+                <div class="form-group">
+                    <label for="prepTime">Prep Time (min)</label>
+                    <input type="number" id="prepTime" placeholder="15" required>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="itemCategory">Category</label>
+                <select id="itemCategory" required>
+                    <option value="">Select a category</option>
+                    <option value="appetizers">Appetizers</option>
+                    <option value="main">Main Courses</option>
+                    <option value="beverages">Beverages</option>
+                    <option value="desserts">Desserts</option>
+                </select>
+            </div>
+            <div class="form-row">
+                <div class="toggle-group">
+                    <label class="toggle">
+                        <input type="checkbox" id="itemAvailable" checked>
+                        <span class="toggle-slider"></span>
+                        Available
+                    </label>
+                </div>
+                <div class="toggle-group">
+                    <label class="toggle">
+                        <input type="checkbox" id="itemFeatured">
+                        <span class="toggle-slider"></span>
+                        Featured
+                    </label>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-secondary" id="cancelAddItem">Cancel</button>
+                <button type="submit" class="btn btn-primary">Add Item</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+$(document).ready(function() {
+    loadMenuItems();
+    
+    $('#addItemBtn').click(function() {
+        $('#addItemModal').addClass('active');
+    });
+    
+    $('#closeAddItemModal, #cancelAddItem').click(function() {
+        $('#addItemModal').removeClass('active');
+    });
+    
+    $('#addItemForm').submit(function(e) {
+        e.preventDefault();
+        addMenuItem();
+    });
+    
+    $('#menuSearch').on('input', function() {
+        loadMenuItems();
+    });
+    
+    $('.tab-btn').click(function() {
+        $('.tab-btn').removeClass('active');
+        $(this).addClass('active');
+        loadMenuItems();
+    });
+});
+
+function loadMenuItems() {
+    const category = $('.tab-btn.active').data('category');
+    const search = $('#menuSearch').val();
+    
+    $.get('/api/menu-items', { category: category, search: search }, function(data) {
+        let menuHtml = '';
+        data.forEach(function(item) {
+            menuHtml += `
+                <div class="menu-item">
+                    <div class="menu-item-header">
+                        <div class="menu-item-title">
+                            <h3>${item.name}</h3>
+                            ${item.featured ? '<span class="featured-badge">Featured</span>' : ''}
+                        </div>
+                        <p class="menu-item-description">${item.description}</p>
+                    </div>
+                    <div class="menu-item-footer">
+                        <div class="menu-item-price">
+                            <span class="price">₹ ${item.price}</span>
+                            <span class="prep-time">
+                                <i class="fas fa-clock"></i> ${item.prep_time} min
+                            </span>
+                        </div>
+                        <div class="menu-item-actions">
+                            <button class="btn btn-small ${item.available ? 'btn-success' : 'btn-secondary'}" 
+                                    onclick="toggleAvailability(${item.id})">
+                                ${item.available ? 'Available' : 'Unavailable'}
+                            </button>
+                            <button class="btn btn-small btn-secondary" onclick="editMenuItem(${item.id})">
+                                Edit
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        });
+        $('#menuGrid').html(menuHtml);
+    });
+}
+
+function addMenuItem() {
+    const data = {
+        name: $('#itemName').val(),
+        description: $('#itemDescription').val(),
+        price: parseFloat($('#itemPrice').val()),
+        prep_time: parseInt($('#prepTime').val()),
+        category: $('#itemCategory').val(),
+        available: $('#itemAvailable').is(':checked'),
+        featured: $('#itemFeatured').is(':checked')
+    };
+    
+    $.ajax({
+        url: '/api/menu-items',
+        method: 'POST',
+        contentType: 'application/json',
+        data: JSON.stringify(data),
+        success: function(response) {
+            $('#addItemModal').removeClass('active');
+            $('#addItemForm')[0].reset();
+            loadMenuItems();
+            showNotification('Menu item added successfully!', 'success');
+        },
+        error: function() {
+            showNotification('Error adding menu item', 'error');
+        }
+    });
+}
+
+function toggleAvailability(itemId) {
+    $.post(`/api/menu-items/${itemId}/toggle-availability`, function(response) {
+        loadMenuItems();
+        showNotification(`Item availability updated`, 'success');
+    });
+}
+
+function editMenuItem(itemId) {
+    showNotification('Edit functionality coming soon!', 'info');
+}
+
+function showNotification(message, type) {
+    const notification = $(`
+        <div class="notification notification-${type}">
+            <i class="fas fa-${type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-circle' : 'info-circle'}"></i>
+            <span>${message}</span>
+        </div>
+    `);
+    
+    $('body').append(notification);
+    
+    setTimeout(function() {
+        notification.addClass('show');
+    }, 100);
+    
+    setTimeout(function() {
+        notification.removeClass('show');
+        setTimeout(function() {
+            notification.remove();
+        }, 300);
+    }, 3000);
+}
+</script>
+{% endblock %}

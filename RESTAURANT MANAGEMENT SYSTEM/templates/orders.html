@@ -1,0 +1,331 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="app-container">
+    {% include 'sidebar.html' %}
+    
+    <main class="main-content">
+        <div class="page-header">
+            <div>
+                <h1>Orders Management</h1>
+                <p>Track and manage customer orders</p>
+            </div>
+            <button class="btn btn-primary" id="newOrderBtn">
+                <i class="fas fa-plus"></i> New Order
+            </button>
+        </div>
+
+        <div class="orders-controls">
+            <div class="search-box">
+                <i class="fas fa-search"></i>
+                <input type="text" placeholder="Search orders..." id="orderSearch">
+            </div>
+            <select class="filter-select" id="statusFilter">
+                <option value="all">All Orders</option>
+                <option value="pending">Pending</option>
+                <option value="preparing">Preparing</option>
+                <option value="completed">Completed</option>
+            </select>
+        </div>
+
+        <div class="orders-table-container">
+            <table class="orders-table">
+                <thead>
+                    <tr>
+                        <th>Order #</th>
+                        <th>Customer</th>
+                        <th>Type</th>
+                        <th>Table</th>
+                        <th>Amount</th>
+                        <th>Status</th>
+                        <th>Payment</th>
+                        <th>Time</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="ordersTableBody">
+                    <!-- Orders will be populated by JavaScript -->
+                </tbody>
+            </table>
+        </div>
+    </main>
+</div>
+
+<!-- Create New Order Modal -->
+<div id="newOrderModal" class="modal">
+    <div class="modal-content large-modal">
+        <div class="modal-header">
+            <h2><i class="fas fa-shopping-cart"></i> Create New Order</h2>
+            <button class="modal-close" id="closeNewOrderModal">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <form id="newOrderForm">
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="customerName">Customer Name</label>
+                    <input type="text" id="customerName" placeholder="Enter customer name" required>
+                </div>
+                <div class="form-group">
+                    <label for="phoneNumber">Phone Number</label>
+                    <input type="tel" id="phoneNumber" placeholder="Enter phone number" required>
+                </div>
+            </div>
+            
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="customerEmail">Email (Optional)</label>
+                    <input type="email" id="customerEmail" placeholder="Enter email address">
+                </div>
+                <div class="form-group">
+                    <label for="orderType">Order Type</label>
+                    <select id="orderType" required>
+                        <option value="dine-in">Dine In</option>
+                        <option value="takeaway">Takeaway</option>
+                        <option value="delivery">Delivery</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="tableNumber">Table Number (For Dine-in)</label>
+                    <input type="text" id="tableNumber" placeholder="Enter table number">
+                </div>
+                <div class="form-group">
+                    <label for="paymentMethod">Payment Method</label>
+                    <select id="paymentMethod" required>
+                        <option value="cash">Cash</option>
+                        <option value="card">Card</option>
+                        <option value="upi">UPI</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <label>Select Menu Items</label>
+                <div class="menu-items-selection" id="menuItemsSelection">
+                    <!-- Menu items will be loaded here -->
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <label for="specialNotes">Special Notes (Optional)</label>
+                <textarea id="specialNotes" placeholder="Any special instructions or notes" rows="3"></textarea>
+            </div>
+            
+            <div class="order-summary">
+                <h3>Order Summary</h3>
+                <div id="orderSummary">
+                    <p>No items selected</p>
+                </div>
+                <div class="total-amount">
+                    <strong>Total: ₹<span id="totalAmount">0.00</span></strong>
+                </div>
+            </div>
+            
+            <div class="modal-actions">
+                <button type="button" class="btn btn-secondary" id="cancelNewOrder">Cancel</button>
+                <button type="submit" class="btn btn-primary">Create Order</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+let selectedItems = [];
+
+$(document).ready(function() {
+    loadOrders();
+    
+    $('#newOrderBtn').click(function() {
+        loadMenuItemsForOrder();
+        $('#newOrderModal').addClass('active');
+    });
+    
+    $('#closeNewOrderModal, #cancelNewOrder').click(function() {
+        $('#newOrderModal').removeClass('active');
+        resetOrderForm();
+    });
+    
+    $('#newOrderForm').submit(function(e) {
+        e.preventDefault();
+        createOrder();
+    });
+    
+    $('#orderSearch').on('input', loadOrders);
+    $('#statusFilter').change(loadOrders);
+});
+
+function loadOrders() {
+    $.get('/api/orders', function(data) {
+        let ordersHtml = '';
+        data.forEach(function(order) {
+            ordersHtml += `
+                <tr>
+                    <td><strong>${order.id}</strong></td>
+                    <td>
+                        <div class="customer-info">
+                            <span class="customer-name">${order.customer.name}</span>
+                            <span class="customer-phone">${order.customer.phone}</span>
+                        </div>
+                    </td>
+                    <td><span class="order-type">${order.type}</span></td>
+                    <td><span class="table-number">${order.table}</span></td>
+                    <td><span class="order-amount">₹${order.amount.toFixed(2)}</span></td>
+                    <td><span class="status-badge ${order.status}">${order.status}</span></td>
+                    <td><span class="payment-status ${order.payment}">${order.payment}</span></td>
+                    <td><span class="order-time">${order.time}</span></td>
+                    <td>
+                        <div class="actions-dropdown">
+                            <button class="dropdown-btn">${order.status} <i class="fas fa-chevron-down"></i></button>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        });
+        $('#ordersTableBody').html(ordersHtml);
+    });
+}
+
+function loadMenuItemsForOrder() {
+    $.get('/api/menu-items', function(data) {
+        let menuHtml = '';
+        data.forEach(function(item) {
+            if (item.available) {
+                menuHtml += `
+                    <div class="menu-item-card" data-item-id="${item.id}">
+                        <div class="item-info">
+                            <h4>${item.name}</h4>
+                            <p>${item.description}</p>
+                            <span class="item-price">₹${item.price}</span>
+                        </div>
+                        <div class="item-actions">
+                            <button type="button" class="btn btn-small btn-primary add-item-btn" 
+                                    onclick="addItemToOrder(${item.id}, '${item.name}', ${item.price})">
+                                <i class="fas fa-plus"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+        });
+        $('#menuItemsSelection').html(menuHtml);
+    });
+}
+
+function addItemToOrder(itemId, itemName, itemPrice) {
+    const existingItem = selectedItems.find(item => item.id === itemId);
+    
+    if (existingItem) {
+        existingItem.quantity += 1;
+    } else {
+        selectedItems.push({
+            id: itemId,
+            name: itemName,
+            price: itemPrice,
+            quantity: 1
+        });
+    }
+    
+    updateOrderSummary();
+}
+
+function updateOrderSummary() {
+    let summaryHtml = '';
+    let total = 0;
+    
+    if (selectedItems.length === 0) {
+        summaryHtml = '<p>No items selected</p>';
+    } else {
+        selectedItems.forEach(function(item) {
+            const itemTotal = item.price * item.quantity;
+            total += itemTotal;
+            
+            summaryHtml += `
+                <div class="summary-item">
+                    <span>${item.name} x ${item.quantity}</span>
+                    <span>₹${itemTotal.toFixed(2)}</span>
+                    <button type="button" class="btn-remove" onclick="removeItemFromOrder(${item.id})">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            `;
+        });
+    }
+    
+    $('#orderSummary').html(summaryHtml);
+    $('#totalAmount').text(total.toFixed(2));
+}
+
+function removeItemFromOrder(itemId) {
+    selectedItems = selectedItems.filter(item => item.id !== itemId);
+    updateOrderSummary();
+}
+
+function createOrder() {
+    if (selectedItems.length === 0) {
+        showNotification('Please select at least one item', 'error');
+        return;
+    }
+    
+    const orderData = {
+        customer_name: $('#customerName').val(),
+        phone: $('#phoneNumber').val(),
+        email: $('#customerEmail').val(),
+        order_type: $('#orderType').val(),
+        table_number: $('#tableNumber').val(),
+        payment_method: $('#paymentMethod').val(),
+        special_notes: $('#specialNotes').val(),
+        items: selectedItems.map(item => ({
+            menu_item_id: item.id,
+            quantity: item.quantity
+        }))
+    };
+    
+    $.ajax({
+        url: '/api/orders',
+        method: 'POST',
+        contentType: 'application/json',
+        data: JSON.stringify(orderData),
+        success: function(response) {
+            $('#newOrderModal').removeClass('active');
+            resetOrderForm();
+            loadOrders();
+            showNotification(`Order ${response.order_number} created successfully!`, 'success');
+        },
+        error: function() {
+            showNotification('Error creating order', 'error');
+        }
+    });
+}
+
+function resetOrderForm() {
+    $('#newOrderForm')[0].reset();
+    selectedItems = [];
+    updateOrderSummary();
+}
+
+function showNotification(message, type) {
+    const notification = $(`
+        <div class="notification notification-${type}">
+            <i class="fas fa-${type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-circle' : 'info-circle'}"></i>
+            <span>${message}</span>
+        </div>
+    `);
+    
+    $('body').append(notification);
+    
+    setTimeout(function() {
+        notification.addClass('show');
+    }, 100);
+    
+    setTimeout(function() {
+        notification.removeClass('show');
+        setTimeout(function() {
+            notification.remove();
+        }, 300);
+    }, 3000);
+}
+</script>
+{% endblock %}

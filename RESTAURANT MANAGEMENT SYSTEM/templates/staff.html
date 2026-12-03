@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="app-container">
+    {% include 'sidebar.html' %}
+    
+    <main class="main-content">
+        <div class="page-header">
+            <div>
+                <h1>Staff Management</h1>
+                <p>Manage your restaurant team members</p>
+            </div>
+            <button class="btn btn-primary" id="addStaffBtn">
+                <i class="fas fa-plus"></i> Add Staff
+            </button>
+        </div>
+
+        <div class="staff-stats-grid" id="staffStatsGrid">
+            <!-- Staff stats will be loaded dynamically -->
+        </div>
+
+        <div class="staff-controls">
+            <div class="search-box">
+                <i class="fas fa-search"></i>
+                <input type="text" placeholder="Search staff..." id="staffSearch">
+            </div>
+            <div class="filter-controls">
+                <select class="filter-select" id="roleFilter">
+                    <option value="all">All Roles</option>
+                    <option value="Manager">Manager</option>
+                    <option value="Chef">Chef</option>
+                    <option value="Waiter">Waiter</option>
+                    <option value="Cashier">Cashier</option>
+                </select>
+                <select class="filter-select" id="statusFilter">
+                    <option value="all">All Status</option>
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="staff-section">
+            <h2><i class="fas fa-users"></i> Staff Members</h2>
+            <div class="staff-table-container">
+                <table class="staff-table">
+                    <thead>
+                        <tr>
+                            <th>Employee</th>
+                            <th>ID</th>
+                            <th>Role</th>
+                            <th>Contact</th>
+                            <th>Salary</th>
+                            <th>Hire Date</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="staffTableBody">
+                        <!-- Staff members will be populated by JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script>
+$(document).ready(function() {
+    loadStaff();
+    loadStaffStats();
+    
+    $('#staffSearch').on('input', loadStaff);
+    $('#roleFilter, #statusFilter').change(loadStaff);
+});
+
+function loadStaffStats() {
+    $.get('/api/staff', function(data) {
+        const totalStaff = data.length;
+        const activeStaff = data.filter(member => member.status === 'active').length;
+        const kitchenStaff = data.filter(member => member.role === 'Chef').length;
+        const serviceStaff = data.filter(member => member.role === 'Waiter').length;
+        
+        const statsHtml = `
+            <div class="stat-card">
+                <div class="stat-icon orange">
+                    <i class="fas fa-users"></i>
+                </div>
+                <div class="stat-content">
+                    <h3>Total Staff</h3>
+                    <p class="stat-value">${totalStaff}</p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon green">
+                    <i class="fas fa-user-check"></i>
+                </div>
+                <div class="stat-content">
+                    <h3>Active</h3>
+                    <p class="stat-value">${activeStaff}</p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon red">
+                    <i class="fas fa-utensils"></i>
+                </div>
+                <div class="stat-content">
+                    <h3>Kitchen Staff</h3>
+                    <p class="stat-value">${kitchenStaff}</p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon blue">
+                    <i class="fas fa-concierge-bell"></i>
+                </div>
+                <div class="stat-content">
+                    <h3>Service Staff</h3>
+                    <p class="stat-value">${serviceStaff}</p>
+                </div>
+            </div>
+        `;
+        $('#staffStatsGrid').html(statsHtml);
+    });
+}
+
+function loadStaff() {
+    $.get('/api/staff', function(data) {
+        let staffHtml = '';
+        data.forEach(function(member) {
+            const roleClass = member.role.toLowerCase();
+            const statusClass = member.status === 'active' ? 'active' : 'inactive';
+            const initials = member.name.split(' ').map(n => n[0]).join('');
+            
+            staffHtml += `
+                <tr>
+                    <td>
+                        <div class="employee-info">
+                            <div class="employee-avatar">${initials}</div>
+                            <div>
+                                <div class="employee-name">${member.name}</div>
+                                <div class="employee-email">${member.email}</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td><strong>${member.employee_id}</strong></td>
+                    <td><span class="role-badge ${roleClass}">${member.role}</span></td>
+                    <td>
+                        <div class="contact-info">
+                            <i class="fas fa-phone"></i> ${member.phone}
+                        </div>
+                    </td>
+                    <td><strong>₹${member.salary.toFixed(2)}</strong></td>
+                    <td>${member.hire_date}</td>
+                    <td><span class="status-badge ${statusClass}">${member.status}</span></td>
+                    <td>
+                        <div class="action-buttons">
+                            <button class="btn btn-small btn-secondary" onclick="toggleStaffStatus(${member.id})">
+                                ${member.status === 'active' ? 'Deactivate' : 'Activate'}
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        });
+        $('#staffTableBody').html(staffHtml);
+    });
+}
+
+function toggleStaffStatus(staffId) {
+    // In a real application, you would make an API call to toggle the status
+    showNotification('Staff status update functionality coming soon!', 'info');
+    loadStaff();
+}
+
+function showNotification(message, type) {
+    const notification = $(`
+        <div class="notification notification-${type}">
+            <i class="fas fa-${type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-circle' : 'info-circle'}"></i>
+            <span>${message}</span>
+        </div>
+    `);
+    
+    $('body').append(notification);
+    
+    setTimeout(function() {
+        notification.addClass('show');
+    }, 100);
+    
+    setTimeout(function() {
+        notification.removeClass('show');
+        setTimeout(function() {
+            notification.remove();
+        }, 300);
+    }, 3000);
+}
+</script>
+{% endblock %}

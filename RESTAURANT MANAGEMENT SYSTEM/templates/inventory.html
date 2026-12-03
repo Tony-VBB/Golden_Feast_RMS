@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="app-container">
+    {% include 'sidebar.html' %}
+    
+    <main class="main-content">
+        <div class="page-header">
+            <div>
+                <h1>Inventory Management</h1>
+                <p>Track stock levels and manage suppliers</p>
+            </div>
+            <button class="btn btn-primary" id="addInventoryBtn">
+                <i class="fas fa-plus"></i> Add Item
+            </button>
+        </div>
+
+        <div class="inventory-controls">
+            <div class="search-box">
+                <i class="fas fa-search"></i>
+                <input type="text" placeholder="Search inventory..." id="inventorySearch">
+            </div>
+            <div class="filter-controls">
+                <select class="filter-select" id="categoryFilter">
+                    <option value="all">All Categories</option>
+                    <option value="Proteins">Proteins</option>
+                    <option value="Vegetables">Vegetables</option>
+                    <option value="Dairy">Dairy</option>
+                    <option value="Beverages">Beverages</option>
+                </select>
+                <select class="filter-select" id="statusFilter">
+                    <option value="all">All Items</option>
+                    <option value="good">Good Stock</option>
+                    <option value="warning">Low Stock</option>
+                    <option value="critical">Critical</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="inventory-section">
+            <h2><i class="fas fa-boxes"></i> Inventory Items</h2>
+            <div class="inventory-table-container">
+                <table class="inventory-table">
+                    <thead>
+                        <tr>
+                            <th>Item Name</th>
+                            <th>Category</th>
+                            <th>Current Stock</th>
+                            <th>Min Stock</th>
+                            <th>Unit</th>
+                            <th>Unit Cost</th>
+                            <th>Status</th>
+                            <th>Supplier</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="inventoryTableBody">
+                        <!-- Inventory items will be populated by JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script>
+$(document).ready(function() {
+    loadInventory();
+    
+    $('#inventorySearch').on('input', loadInventory);
+    $('#categoryFilter, #statusFilter').change(loadInventory);
+});
+
+function loadInventory() {
+    $.get('/api/inventory', function(data) {
+        let inventoryHtml = '';
+        data.forEach(function(item) {
+            const statusClass = item.status === 'good' ? 'good' : 
+                               item.status === 'warning' ? 'warning' : 'critical';
+            const statusText = item.status === 'good' ? 'Good' : 
+                              item.status === 'warning' ? 'Low Stock' : 'Critical';
+            
+            inventoryHtml += `
+                <tr>
+                    <td><strong>${item.name}</strong></td>
+                    <td><span class="category-badge">${item.category}</span></td>
+                    <td><strong>${item.current_stock}</strong></td>
+                    <td>${item.min_stock}</td>
+                    <td>${item.unit}</td>
+                    <td>₹${item.unit_cost.toFixed(2)}</td>
+                    <td><span class="status-badge ${statusClass}">${statusText}</span></td>
+                    <td>${item.supplier}</td>
+                    <td>
+                        <div class="action-buttons">
+                            <button class="btn btn-small btn-primary" onclick="updateStock(${item.id})">
+                                <i class="fas fa-edit"></i> Update
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        });
+        $('#inventoryTableBody').html(inventoryHtml);
+    });
+}
+
+function updateStock(itemId) {
+    const newStock = prompt('Enter new stock quantity:');
+    if (newStock !== null && !isNaN(newStock)) {
+        // In a real application, you would make an API call to update the stock
+        showNotification('Stock update functionality coming soon!', 'info');
+        // For now, just reload the inventory
+        loadInventory();
+    }
+}
+
+function showNotification(message, type) {
+    const notification = $(`
+        <div class="notification notification-${type}">
+            <i class="fas fa-${type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-circle' : 'info-circle'}"></i>
+            <span>${message}</span>
+        </div>
+    `);
+    
+    $('body').append(notification);
+    
+    setTimeout(function() {
+        notification.addClass('show');
+    }, 100);
+    
+    setTimeout(function() {
+        notification.removeClass('show');
+        setTimeout(function() {
+            notification.remove();
+        }, 300);
+    }, 3000);
+}
+</script>
+{% endblock %}
